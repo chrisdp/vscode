@@ -161,6 +161,7 @@ export class CodeApplication extends Disposable {
 	private windowsMainService: IWindowsMainService | undefined;
 	private auxiliaryWindowsMainService: IAuxiliaryWindowsMainService | undefined;
 	private nativeHostMainService: INativeHostMainService | undefined;
+	private webviewManagerService: WebviewMainService | undefined;
 
 	constructor(
 		private readonly mainProcessNodeIpcServer: NodeIPCServer,
@@ -212,8 +213,18 @@ export class CodeApplication extends Disposable {
 			'deprecated-sync-clipboard-read',
 		]);
 
-		session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback, details) => {
+		session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
 			if (isUrlFromWebview(details.requestingUrl)) {
+				if (permission === 'media') {
+					// Consent-gated, per-extension media access (proposed API: webviewMediaDevices).
+					// Prompts the user on first use; resolves against the recorded grant thereafter.
+					const webviewManagerService = this.webviewManagerService;
+					if (!webviewManagerService) {
+						return callback(false);
+					}
+					webviewManagerService.resolveWebviewMediaPermission(details.requestingUrl, webContents).then(callback, () => callback(false));
+					return;
+				}
 				return callback(allowedPermissionsInWebview.has(permission));
 			}
 			if (isUrlFromWindow(details.requestingUrl)) {
@@ -224,6 +235,9 @@ export class CodeApplication extends Disposable {
 
 		session.defaultSession.setPermissionCheckHandler((_webContents, permission, _origin, details) => {
 			if (isUrlFromWebview(details.requestingUrl)) {
+				if (permission === 'media') {
+					return this.webviewManagerService?.isWebviewMediaAllowed(details.requestingUrl) ?? false;
+				}
 				return allowedPermissionsInWebview.has(permission);
 			}
 			if (isUrlFromWindow(details.requestingUrl)) {
@@ -1346,7 +1360,9 @@ export class CodeApplication extends Disposable {
 		mainProcessElectronServer.registerChannel('url', urlChannel);
 
 		// Webview Manager
-		const webviewChannel = ProxyChannel.fromService(accessor.get(IWebviewManagerService), disposables);
+		const webviewManagerService = accessor.get(IWebviewManagerService);
+		this.webviewManagerService = webviewManagerService as WebviewMainService; // concrete impl; the permission handler reads its declared-media-device map synchronously
+		const webviewChannel = ProxyChannel.fromService(webviewManagerService, disposables);
 		mainProcessElectronServer.registerChannel('webview', webviewChannel);
 
 		// Storage (main & shared process)

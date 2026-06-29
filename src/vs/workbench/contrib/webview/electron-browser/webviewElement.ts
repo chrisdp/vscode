@@ -36,6 +36,9 @@ export class ElectronWebviewElement extends WebviewElement {
 	private readonly _webviewMainService: IWebviewManagerService;
 	private readonly _iframeDelayer = this._register(new Delayer<void>(200));
 
+	/** The encoded origin this webview last registered media-device access for, if any. */
+	private _mediaDeviceOrigin: string | undefined;
+
 	protected override get platform() { return 'electron'; }
 
 	constructor(
@@ -76,10 +79,35 @@ export class ElectronWebviewElement extends WebviewElement {
 	}
 
 	override dispose(): void {
+		// Revoke any media-device declaration so the main-process handler stops honoring this origin.
+		if (this._mediaDeviceOrigin) {
+			this._webviewMainService.setWebviewMediaDevices(this._mediaDeviceOrigin, '', []);
+			this._mediaDeviceOrigin = undefined;
+		}
+
 		// Make sure keyboard handler knows it closed (#71800)
 		this._webviewKeyboardHandler.didBlur();
 
 		super.dispose();
+	}
+
+	protected override onMediaDeviceAccessChanged(encodedWebviewOrigin: string | undefined, devices: readonly string[] | undefined): void {
+		// Clear a stale registration if the origin changed (e.g. remounted) before re-declaring.
+		if (this._mediaDeviceOrigin && this._mediaDeviceOrigin !== encodedWebviewOrigin) {
+			this._webviewMainService.setWebviewMediaDevices(this._mediaDeviceOrigin, '', []);
+			this._mediaDeviceOrigin = undefined;
+		}
+
+		if (!encodedWebviewOrigin) {
+			return;
+		}
+
+		// The per-extension consent grant is keyed by extension id, so an extension-less webview
+		// (e.g. core) can never declare media access.
+		const extensionId = this.extension?.id.value ?? '';
+		const declared = devices ?? [];
+		this._webviewMainService.setWebviewMediaDevices(encodedWebviewOrigin, extensionId, declared);
+		this._mediaDeviceOrigin = declared.length && extensionId ? encodedWebviewOrigin : undefined;
 	}
 
 	protected override webviewContentEndpoint(iframeId: string): string {

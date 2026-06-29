@@ -412,7 +412,7 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 		}
 	}
 
-	private _createElement(options: WebviewOptions, _contentOptions: WebviewContentOptions) {
+	private _createElement(options: WebviewOptions, contentOptions: WebviewContentOptions) {
 		// Do not start loading the webview yet.
 		// Wait the end of the ctor when all listeners have been hooked up.
 		const element = document.createElement('iframe');
@@ -423,6 +423,15 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 		const allowRules = ['cross-origin-isolated', 'autoplay', 'local-network-access'];
 		if (!isFirefox) {
 			allowRules.push('clipboard-read', 'clipboard-write');
+		}
+		// Per-extension media access: a Permissions-Policy feature can only be delegated to the inner
+		// content frame if this outer webview frame also holds it, so mirror the declared devices here.
+		// Proposed API: webviewMediaDevices. (Per-device granularity is still enforced on the inner frame.)
+		if (contentOptions.allowMediaDevices?.includes('camera')) {
+			allowRules.push('camera');
+		}
+		if (contentOptions.allowMediaDevices?.includes('microphone')) {
+			allowRules.push('microphone');
 		}
 		element.setAttribute('allow', allowRules.join('; '));
 
@@ -481,6 +490,7 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 		this._encodedWebviewOriginPromise.then(encodedWebviewOrigin => {
 			if (!this._disposed) {
 				this._initElement(encodedWebviewOrigin, this.extension, this._options, targetWindow);
+				this.onMediaDeviceAccessChanged(encodedWebviewOrigin, this._content.options.allowMediaDevices);
 			}
 		});
 		this._registerMessageHandler(targetWindow);
@@ -674,6 +684,7 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 		this._logService.debug(`Webview(${this.id}): will update content`);
 
 		this._content = newContent;
+		this.onMediaDeviceAccessChanged(this._encodedWebviewOrigin, this._content.options.allowMediaDevices);
 
 		const allowScripts = !!this._content.options.allowScripts;
 		this.perfMark('set-content');
@@ -684,11 +695,25 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 				allowMultipleAPIAcquire: !!this._content.options.allowMultipleAPIAcquire,
 				allowScripts: allowScripts,
 				allowForms: this._content.options.allowForms ?? allowScripts, // For back compat, we allow forms by default when scripts are enabled
+				allowMediaDevices: this._content.options.allowMediaDevices,
 			},
 			state: this._content.state,
 			cspSource: webviewGenericCspSource,
 			confirmBeforeClose: this._confirmBeforeClose,
 		});
+	}
+
+	/**
+	 * Called when the webview's declared media input devices or encoded origin change. The base
+	 * webview cannot grant media access (it is gated in the Electron main process), so this is a
+	 * no-op here; the electron-browser subclass overrides it to register the declaration with the
+	 * main-process permission handler. Proposed API: `webviewMediaDevices`.
+	 *
+	 * @param encodedWebviewOrigin The `vscode-webview://<origin>` host, or `undefined` if not yet mounted.
+	 * @param devices The declared media devices (e.g. `camera`, `microphone`), if any.
+	 */
+	protected onMediaDeviceAccessChanged(encodedWebviewOrigin: string | undefined, devices: readonly string[] | undefined): void {
+		// no-op; overridden in the electron-browser subclass
 	}
 
 	protected style(): void {

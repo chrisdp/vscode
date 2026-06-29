@@ -151,6 +151,13 @@ export interface WebviewContentOptions {
 	 * TODO: This is only supported by mainThreadWebviews and should be removed from here.
 	 */
 	readonly enableCommandUris?: boolean | readonly string[];
+
+	/**
+	 * Media input devices (e.g. `camera`, `microphone`) the webview content is allowed to request
+	 * access to via `getUserMedia`. Defaults to none. Each declared device is reflected onto the
+	 * webview iframe's `allow` attribute; actual access is still gated by the consent flow.
+	 */
+	readonly allowMediaDevices?: readonly string[];
 }
 
 /**
@@ -164,6 +171,7 @@ export function areWebviewContentOptionsEqual(a: WebviewContentOptions, b: Webvi
 		&& a.forwardUntrustedKeypressEvents === b.forwardUntrustedKeypressEvents
 		&& equals(a.localResourceRoots, b.localResourceRoots, isEqual)
 		&& equals(a.portMapping, b.portMapping, (a, b) => a.extensionHostPort === b.extensionHostPort && a.webviewPort === b.webviewPort)
+		&& equals(a.allowMediaDevices, b.allowMediaDevices)
 		&& areEnableCommandUrisEqual(a, b)
 	);
 }

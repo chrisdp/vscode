@@ -1034,6 +1034,7 @@ export interface IWebviewContentOptions {
 	readonly enableCommandUris?: boolean | readonly string[];
 	readonly localResourceRoots?: readonly UriComponents[];
 	readonly portMapping?: readonly IWebviewPortMapping[];
+	readonly mediaDevices?: readonly string[];
 }
 
 export interface IWebviewPanelOptions {

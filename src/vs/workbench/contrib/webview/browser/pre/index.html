@@ -5,7 +5,7 @@
 	<meta charset="UTF-8">
 
 	<meta http-equiv="Content-Security-Policy"
-		content="default-src 'none'; script-src 'sha256-nXjtuhBilO++r8hfxl5VjEScSmdm07wDAk6jw228DgM=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
+		content="default-src 'none'; script-src 'sha256-31Ox0OPCnmXHZ/XkJ6i2zGx7eXWJVWY7gmPRIlXcSDQ=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
 
 	<!-- Disable pinch zooming -->
 	<meta name="viewport"
@@ -1034,6 +1034,15 @@
 				const allowRules = ['cross-origin-isolated;', 'autoplay;', 'local-network-access;'];
 				if (!isFirefox && options.allowScripts) {
 					allowRules.push('clipboard-read;', 'clipboard-write;');
+				}
+				// Per-extension media access: only declared devices get a Permissions-Policy grant on
+				// the iframe. This is necessary but not sufficient -- the Electron permission handler
+				// still gates the actual getUserMedia request through the consent flow.
+				if (options.allowMediaDevices?.includes('camera')) {
+					allowRules.push('camera;');
+				}
+				if (options.allowMediaDevices?.includes('microphone')) {
+					allowRules.push('microphone;');
 				}
 				newFrame.setAttribute('allow', allowRules.join(' '));
 				// We should just be able to use srcdoc, but I wasn't

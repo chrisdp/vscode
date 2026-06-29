@@ -16,6 +16,7 @@ import { IExtHostApiDeprecationService } from './extHostApiDeprecationService.js
 import { deserializeWebviewMessage, serializeWebviewMessage } from './extHostWebviewMessaging.js';
 import { IExtHostWorkspace } from './extHostWorkspace.js';
 import { WebviewRemoteInfo, asWebviewUri, webviewGenericCspSource } from '../../contrib/webview/common/webview.js';
+import { checkProposedApiEnabled } from '../../services/extensions/common/extensions.js';
 import { SerializableObjectWithBuffers } from '../../services/extensions/common/proxyIdentifier.js';
 import type * as vscode from 'vscode';
 import * as extHostProtocol from './extHost.protocol.js';
@@ -284,10 +285,14 @@ export function serializeWebviewOptions(
 	workspace: IExtHostWorkspace | undefined,
 	options: vscode.WebviewOptions,
 ): extHostProtocol.IWebviewContentOptions {
+	if (options.mediaDevices?.length) {
+		checkProposedApiEnabled(extension, 'webviewMediaDevices');
+	}
 	return {
 		enableCommandUris: options.enableCommandUris,
 		enableScripts: options.enableScripts,
 		enableForms: options.enableForms,
+		mediaDevices: options.mediaDevices,
 		portMapping: options.portMapping,
 		localResourceRoots: options.localResourceRoots || getDefaultLocalResourceRoots(extension, workspace)
 	};

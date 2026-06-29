@@ -39,4 +39,13 @@ export interface IWebviewManagerService {
 	findInFrame(windowId: WebviewWindowId, frameName: string, text: string, options: FindInFrameOptions): Promise<void>;
 
 	stopFindInFrame(windowId: WebviewWindowId, frameName: string, options: { keepSelection?: boolean }): Promise<void>;
+
+	/**
+	 * Declare the media input devices (e.g. `camera`, `microphone`) a webview iframe is allowed to
+	 * request, keyed by the webview's encoded origin (the `vscode-webview://<origin>` host) and the
+	 * owning extension id. The main-process permission handler consults this when a webview issues a
+	 * `media` request; the resulting user consent is recorded per extension id. Passing an empty
+	 * `devices` array clears the declaration. Proposed API: `webviewMediaDevices`.
+	 */
+	setWebviewMediaDevices(origin: string, extensionId: string, devices: readonly string[]): Promise<void>;
 }

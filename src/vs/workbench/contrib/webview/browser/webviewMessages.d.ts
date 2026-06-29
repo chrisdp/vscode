@@ -52,6 +52,7 @@ interface UpdateContentEvent {
 		allowMultipleAPIAcquire: boolean;
 		allowScripts: boolean;
 		allowForms: boolean;
+		allowMediaDevices?: readonly string[];
 	};
 	state: any;
 	cspSource: string;
